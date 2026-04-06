@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Port Scanner Web</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="page">
+        <header class="hero">
+            <div>
+                <h1>Port Scanner Web</h1>
+                <p>
+                    Scanner TCP pédagogique en Python, Flask et visualisation web.
+                </p>
+            </div>
+        </header>
+
+        <main class="container">
+            <section class="card">
+                <h2>Lancer un scan</h2>
+
+                <form method="POST" class="scan-form">
+                    <div class="field field-wide">
+                        <label for="target">Cible</label>
+                        <input
+                            id="target"
+                            type="text"
+                            name="target"
+                            placeholder="Ex : 127.0.0.1 ou scanme.nmap.org"
+                            value="{{ form_values.target }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="start_port">Port de début</label>
+                        <input
+                            id="start_port"
+                            type="number"
+                            name="start_port"
+                            min="1"
+                            max="65535"
+                            value="{{ form_values.start_port }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="end_port">Port de fin</label>
+                        <input
+                            id="end_port"
+                            type="number"
+                            name="end_port"
+                            min="1"
+                            max="65535"
+                            value="{{ form_values.end_port }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="timeout">Timeout (s)</label>
+                        <input
+                            id="timeout"
+                            type="number"
+                            name="timeout"
+                            min="0.1"
+                            max="5"
+                            step="0.1"
+                            value="{{ form_values.timeout }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="max_workers">Threads</label>
+                        <input
+                            id="max_workers"
+                            type="number"
+                            name="max_workers"
+                            min="1"
+                            max="500"
+                            value="{{ form_values.max_workers }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="field field-button">
+                        <button type="submit">Lancer le scan</button>
+                    </div>
+                </form>
+
+                {% if error %}
+                    <div class="alert alert-error">{{ error }}</div>
+                {% endif %}
+            </section>
+
+            {% if data %}
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Cible</span>
+                    <span class="stat-value">{{ data.target }}</span>
+                    <span class="stat-sub">{{ data.ip }}</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Ports scannés</span>
+                    <span class="stat-value">{{ data.total_scanned }}</span>
+                    <span class="stat-sub">{{ data.start_port }} → {{ data.end_port }}</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Ports ouverts</span>
+                    <span class="stat-value">{{ data.open_count }}</span>
+                    <span class="stat-sub">détectés</span>
+                </div>
+
+                <div class="stat-card">
+                    <span class="stat-label">Durée</span>
+                    <span class="stat-value">{{ data.duration }} s</span>
+                    <span class="stat-sub">scan multi-threadé</span>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="section-header">
+                    <h2>Résultats</h2>
+                    <a class="secondary-button" href="/export/csv">Exporter en CSV</a>
+                </div>
+
+                {% if data.open_ports %}
+                    <div class="alert alert-success">
+                        {{ data.open_count }} port(s) ouvert(s) trouvé(s) sur {{ data.target }}.
+                    </div>
+
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Port</th>
+                                    <th>Statut</th>
+                                    <th>Service</th>
+                                    <th>Temps de réponse</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in data.open_ports %}
+                                <tr>
+                                    <td>{{ item.port }}</td>
+                                    <td><span class="badge badge-open">{{ item.status }}</span></td>
+                                    <td>{{ item.service }}</td>
+                                    <td>{{ item.response_time_ms }} ms</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="alert alert-neutral">
+                        Aucun port ouvert détecté sur cette plage.
+                    </div>
+                {% endif %}
+            </section>
+
+            <section class="card">
+                <h2>Visualisation</h2>
+                <p class="section-text">
+                    Graphe des ports ouverts et de leur temps de réponse.
+                </p>
+                <div class="chart-box">
+                    <canvas id="portsChart"></canvas>
+                </div>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+
+    {% if data %}
+    <script>
+        const chartPorts = {{ chart_ports | tojson }};
+        const chartTimes = {{ chart_times | tojson }};
+
+        const labels = chartPorts.map(port => "Port " + port);
+
+        const ctx = document.getElementById("portsChart").getContext("2d");
+
+        new Chart(ctx, {
+            type: "bar",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Temps de réponse (ms)",
+                    data: chartTimes
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.label} : ${context.raw} ms`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: "Temps de réponse (ms)"
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: "Ports ouverts"
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

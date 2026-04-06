@@ -1,0 +1,75 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "my-web-port-scanner"
+dynamic = ["version"]
+description = "Web port scanner built with Python and Flask"
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+keywords = ["cybersecurity", "network", "port-scanner", "flask", "python"]
+authors = [
+  { name = "Florian Vieira", email = "florian.vieira@gmail.com" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+]
+dependencies = [
+  "flask",
+]
+
+[project.urls]
+Documentation = "https://github.com/FlorianVieira/my-web-port-scanner#readme"
+Issues = "https://github.com/FlorianVieira/my-web-port-scanner/issues"
+Source = "https://github.com/FlorianVieira/my-web-port-scanner"
+
+[project.scripts]
+port-scanner = "my_web_port_scanner.app:main"
+
+[tool.hatch.version]
+path = "src/my_web_port_scanner/__about__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/my_web_port_scanner"]
+
+[tool.hatch.envs.default]
+dependencies = [
+  "pytest",
+]
+
+[tool.hatch.envs.types]
+extra-dependencies = [
+  "mypy>=1.0.0",
+]
+
+[tool.hatch.envs.types.scripts]
+check = "mypy --install-types --non-interactive {args:src/my_web_port_scanner tests}"
+
+[tool.coverage.run]
+source_pkgs = ["my_web_port_scanner", "tests"]
+branch = true
+parallel = true
+omit = [
+  "src/my_web_port_scanner/__about__.py",
+]
+
+[tool.coverage.paths]
+my_web_port_scanner = ["src/my_web_port_scanner", "*/my-web-port-scanner/src/my_web_port_scanner"]
+tests = ["tests", "*/my-web-port-scanner/tests"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "no cov",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
